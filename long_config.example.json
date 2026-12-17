@@ -1,0 +1,26 @@
+{
+  "seed": 42,
+  "epochs": 200,
+  "train_subjects": 74,
+  "validation_subjects": 12,
+  "clip_size": [
+    160,
+    72,
+    72,
+    3
+  ],
+  "fs": 30,
+  "loss": "negative waveform Pearson + 0.01*(heart rate MSE + SmoothL1 beta 10)",
+  "label": "legacy HDF5 waveform peak frequency per clip, fixed 36 to 198 BPM",
+  "precision": "bf16 train, fp32 inference",
+  "init": "PUB adapt epoch 200, no VIPL training",
+  "microbatch": 16,
+  "accum": 2,
+  "train_windows_per_record_epoch": 3,
+  "rgb_resize": "float 64 to 72, bilinear and /255",
+  "max_lr": 0.0001,
+  "warmup_ratio": 0.1,
+  "weight_decay": 0.0001,
+  "model": "VITAL released FactorizePhys + FSAM + waveform HR head",
+  "comparison_rule": "Every saved epoch, lowest unrounded validation recording MAE, earliest tie"
+}

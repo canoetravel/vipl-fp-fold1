@@ -1,0 +1,7 @@
+torch>=2.5
+accelerate
+transformers
+numpy
+scipy
+safetensors
+h5py

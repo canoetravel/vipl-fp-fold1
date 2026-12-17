@@ -1,41 +1,50 @@
-# VIPL-HR Fold 1 · 原版重建缓存的 FactorizePhys
+# VIPL-HR Fold 1 · 旧 HDF5 缓存的 FactorizePhys
 
-这个分支保存原版 Fold 1 FP。使用 VIPL-HR 官方按人分折，Fold 2–5 的 86 人训练，Fold 1 的 21 人测试。数据检查后计分范围为同一批 467 条 RGB 录像。旧 HDF5 对照见 [legacy-hdf5-vipl](../legacy-hdf5-vipl)。
+这个分支保存以旧版 VIPL-HR HDF5 缓存训练的独立实验。原版重建缓存见 [main](../main)。
 
 ## 数据和标签
 
-先裁脸并缩放到 72×72，再按采集时间戳（部分机位使用采集速率元数据）重采样到 30 Hz。每隔 36 帧切出 160 帧视频，并取同起点的 159 个接触脉搏波形采样点。标量 HR 是该窗内设备心率有效读数的均值。接触波形的 FFT 主频用于质量检查，和设备 HR 差值超过 12 BPM 的窗口会被剔除。
+旧缓存已在 30 Hz 时间轴上保存 64×64 的 `video_data` 和同索引的接触波形 `ecg_data`。加载后将 160 帧片段插值到 72×72。同起点的 159 点接触波形既是波形预测标签，也用于 FFT 取主频、生成标量 HR 标签。录像级参考使用设备 `gt_HR.csv` 中有效心率的整段均值。
+
+训练从只用 PURE、UBFC 和 BUAA 训练的固定 PUB FP 权重初始化。在官方 Fold 2–5 内固定 74 人训练、12 人验证。模型用 FactorizePhys + FSAM 和心率回归头，每轮保存编码器、头、优化器、调度器和随机数状态。
 
 ## 文件
 
 | 路径 | 用途 |
 |---|---|
-| `fold1/prepare_fold.py` | 从本地固定缓存回执及官方划分生成窗口清单 |
-| `fold1/vipl_inputs.py` | 校验清单和缓存，按窗口加载视频、波形和 HR |
-| `fold1/train_fp.py` | 波形预训练、联合 HR 适配及断点导出 |
-| `fold1/evaluate_fp.py` | 用固定第 200 轮权重生成 Fold 1 逐窗预测 |
-| `fold1/supervise.py` | 预检、GPU 调度、训练和固定终点评测 |
-| `fold1/check_protocol.py` | 校验参考训练器、折划分和采样配置 |
-| `audit_20261216/recording_eval.py` | 聚合同一录像的预测，计算录像级指标 |
+| `timing_probe.py`、`prepare.py` | 核查旧缓存时间轴，并生成窗口及标签清单 |
+| `train.py`、`fp_backend.py` | 定义联合训练和评分，加载外部已校验的 FactorizePhys |
+| `long200.py` | 每轮保存并验证的原始长训入口 |
+| `batch200.py` | 先训练并保存、结束后统一验证的调度版本 |
+| `parallel_train.py`、`parallel_validation.py` | 独立 GPU 训练与验证进程 |
+| `early_finish.py` | 提前结束训练时，从已保存轮次选择检查点并测试 |
+| `fold1_test_every5_20261217/sweep.py` | 对已保存的每 5 轮权重做统一回顾测试 |
 
 ## 在有访问权的环境中运行
 
-需要 Python 3.10+、CUDA、已获授权的 VIPL-HR 数据和官方 `VIPL_fold/`。按固定缓存回执准备 `records/VIPL/` 内的 `rgb.npy`、`pulse.npy`。这些输入、真人数据、逐条标签、逐条预测和模型权重保存在各自的受控实验环境中。公开仓库只包含程序和聚合结果。
+需要 Python 3.10+、PyTorch CUDA、已获授权的 VIPL-HR 原始数据、官方划分，以及旧版 `sample.hdf5`。公开分支包含源码、配置示例和汇总指标。视频、HDF5、标签清单、逐样本结果和模型权重由获授权的使用者在本地准备。
 
-设置三个路径后，先生成 `fold1/execution.json`，再构建清单和运行监督程序。
+设置以下路径：
 
-    export VIPL_RECONSTRUCTION_ROOT=/path/to/reconstructed-cache
-    export VIPL_TOOLBOX_PARENT=/path/to/directory-containing-repro_assets_r1
-    export VITAL_AUTHOR_ROOT=/path/to/author-vital-checkout
-    export VIPL_CACHE_INVENTORY=/path/to/cache/RESTORE.json
-    python fold1/register_execution.py
-    python fold1/prepare_fold.py
-    python fold1/supervise.py
+    export VIPL_RAW_ROOT=/path/to/authorized/VIPL
+    export VIPL_RECONSTRUCTION_ROOT=/path/to/reconstruction-receipts
+    export RPPG_TOOLBOX_ROOT=/path/to/pinned/rPPG-Toolbox
 
-缓存回执要求 `full_receipt.json` 与 SHA-256 校验记录，由 `VIPL_CACHE_INVENTORY` 指向 `RESTORE.json`。复算录像级指标还需要本地 `audit_20261216/official_reference.json`。如需比较历史参考训练器或导出完整移交包，可设置 `VIPL_FP_REFERENCE_ROOT` 指向本地的参考实现目录。原实验监督程序按双 A100 设置，移植时须按实际资源审查 GPU 筛选和批量配置。
+在项目根目录提供经过核验的 `init/encoder.pt`、`init/hr_head.pt`、`init/provenance.json`，并使用本地 467 条测试录像清单生成设备参考值。设备参考路径是 `official_reference.json`。测试准备时按录像核对原始 `gt_HR.csv` 哈希。
 
-## 固定结果
+    python timing_probe.py
+    python prepare.py train
+    python long200.py
 
-第 200 轮在 Fold 1 的录像级 MAE 为 **7.5381 BPM**，RMSE 为 **10.5399 BPM**，Pearson r 为 **0.5395**。同一套样本曾回顾评测第 20–200 轮、每隔 20 轮一个断点。第 80 轮的 MAE 为 **7.2350 BPM**，属于测试折回顾指标。
+以上是串行验证入口。对于两个独立 GPU 的运行方式，请查阅 `parallel_train.py` 和 `parallel_validation.py`。现有 GPU 闸门以实验中验证过的 RTX 3090 为目标，默认训练、验证卡号为 2、4。
+
+## 录像级结果
+
+长训在第 140 轮提前停止。第 85 轮由 12 人验证集的最低录像级 MAE 选出，并用该权重测试 Fold 1。额外对第 5–140 轮的每 5 轮断点回顾评测，同样由第 85 轮取得最低 MAE。
+
+| 第 85 轮 | 录像数 | MAE | RMSE | Pearson r |
+|---|---:|---:|---:|---:|
+| 验证集 | 265 | 5.5069 BPM | 7.4798 BPM | 0.7959 |
+| Fold 1 | 467 | 5.1038 BPM | 7.2453 BPM | 0.8340 |
 
 [VIPL-HR 官方说明](https://vipl.ict.ac.cn/en/resources/databases/201811/t20181129_32716.html) · [VITAL 论文](https://arxiv.org/html/2610.19052v2) · [依赖与数据许可说明](NOTICE.md)
