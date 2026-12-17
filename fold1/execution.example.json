@@ -1,0 +1,34 @@
+{
+  "root": "Set by register_execution.py",
+  "python": "Set by register_execution.py",
+  "programs": {
+    "check_protocol.py": "Set by register_execution.py",
+    "evaluate_fp.py": "Set by register_execution.py",
+    "prepare_fold.py": "Set by register_execution.py",
+    "supervise.py": "Set by register_execution.py",
+    "train_fp.py": "Set by register_execution.py",
+    "vipl_inputs.py": "Set by register_execution.py"
+  },
+  "base_trainer": "Optional VIPL_FP_REFERENCE_ROOT supplied by the operator",
+  "base_sha256": "8ad62e002c400257a967ee828bdca5bce4d2fe780240a1c2b01ae24c35216bdc",
+  "train_folds": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "test_fold": 1,
+  "apply_test_only_after_adapt_epoch": 200,
+  "train_windows": 37816,
+  "test_windows": 9781,
+  "window_count_per_epoch_including_padding": 37824,
+  "seed": 42,
+  "sequence": [
+    "probe",
+    "wave 10",
+    "probe",
+    "adapt 200",
+    "fixed_test"
+  ],
+  "no_later_stages": true
+}
