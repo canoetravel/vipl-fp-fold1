@@ -1,0 +1,9 @@
+torch==2.5.1
+torchvision==0.20.1
+neurokit2==0.2.13
+scipy==1.14.1
+numpy==2.0.2
+pandas==2.2.3
+matplotlib==3.10.9
+tqdm==4.67.1
+h5py==3.12.1
